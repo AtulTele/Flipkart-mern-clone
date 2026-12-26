@@ -1,0 +1,16 @@
+
+services:
+  flipkart-app:
+    image: flipkart-app:v2
+    container_name: flipkart-app
+    restart: unless-stopped
+
+    ports:
+      - "4000:4000"
+
+    env_file:
+      - .env.docker
+
+    environment:
+      NODE_ENV: production
+      PORT: 4000

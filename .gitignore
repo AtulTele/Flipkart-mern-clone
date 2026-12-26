@@ -3,3 +3,13 @@
 
 # local env files
 /backend/config/config.env
+# Local environment files
+.env.docker
+backend/config/config.env
+
+# Local and secret environment files
+.env
+.env.*
+!.env.example
+backend/config/config.env
+backend/config/config.envy
