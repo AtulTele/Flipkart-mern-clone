@@ -46,6 +46,14 @@ pipeline {
             }
         }
 
+        stage('Frontend Dependency Security Audit') {
+            steps {
+                dir('frontend') {
+                    sh 'npm audit'
+                }
+            }
+        }
+
         stage('Semgrep Security Scan') {
             steps {
                 sh '''
@@ -73,6 +81,33 @@ pipeline {
                 '''
             }
         }
+        stage('Trivy Image Security Scan') {
+            steps {
+                sh '''
+                    mkdir -p reports
+
+                    /usr/bin/trivy image \
+                        --scanners vuln \
+                        --format json \
+                        --output reports/trivy-image-${BUILD_NUMBER}.json \
+                        ${IMAGE_NAME}:ci-${BUILD_NUMBER}
+
+                    /usr/bin/trivy image \
+                        --scanners vuln \
+                        --severity HIGH,CRITICAL \
+                        --ignore-unfixed \
+                        --exit-code 1 \
+                        ${IMAGE_NAME}:ci-${BUILD_NUMBER}
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'reports/trivy-image-*.json',
+                                     allowEmptyArchive: true
+                }
+            }
+        }
+
     }
 
     post {
