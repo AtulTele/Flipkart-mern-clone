@@ -46,6 +46,14 @@ pipeline {
             }
         }
 
+        stage('Frontend Dependency Security Audit') {
+            steps {
+                dir('frontend') {
+                    sh 'npm audit'
+                }
+            }
+        }
+
         stage('Semgrep Security Scan') {
             steps {
                 sh '''
