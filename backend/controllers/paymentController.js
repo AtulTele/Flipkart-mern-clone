@@ -127,7 +127,11 @@ exports.paytmResponse = (req, res, next) => {
         });
 
     } else {
-        console.log("Checksum Mismatched");
+        console.error("Paytm callback checksum verification failed.");
+        return res.status(400).json({
+            success: false,
+            message: "Invalid payment callback",
+        });
     }
 }
 

@@ -46,6 +46,20 @@ pipeline {
             }
         }
 
+        stage('Semgrep Security Scan') {
+            steps {
+                sh '''
+                    docker run --rm \
+                        -v "$WORKSPACE:/src" \
+                        -w /src \
+                        semgrep/semgrep:1.189.0 \
+                        semgrep scan \
+                        --config p/default \
+                        --exclude-rule javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage
+                '''
+            }
+        }
+
         stage('Frontend Build') {
             steps {
                 sh 'GENERATE_SOURCEMAP=false npm run build --prefix frontend'

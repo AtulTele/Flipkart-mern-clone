@@ -9,7 +9,6 @@ const cloudinary = require('cloudinary');
 
 // Register User
 exports.registerUser = asyncErrorHandler(async (req, res, next) => {
-
     const myCloud = await cloudinary.v2.uploader.upload(req.body.avatar, {
         folder: "avatars",
         width: 150,
@@ -57,9 +56,12 @@ exports.loginUser = asyncErrorHandler(async (req, res, next) => {
 
 // Logout User
 exports.logoutUser = asyncErrorHandler(async (req, res, next) => {
-    res.cookie("token", null, {
+    res.cookie('token', null, {
         expires: new Date(Date.now()),
         httpOnly: true,
+        secure: false,
+        sameSite: 'strict',
+        path: '/',
     });
 
     res.status(200).json({
@@ -70,7 +72,6 @@ exports.logoutUser = asyncErrorHandler(async (req, res, next) => {
 
 // Get User Details
 exports.getUserDetails = asyncErrorHandler(async (req, res, next) => {
-
     const user = await User.findById(req.user.id);
 
     res.status(200).json({
@@ -81,7 +82,6 @@ exports.getUserDetails = asyncErrorHandler(async (req, res, next) => {
 
 // Forgot Password
 exports.forgotPassword = asyncErrorHandler(async (req, res, next) => {
-
     const user = await User.findOne({ email: req.body.email });
 
     if (!user) {
@@ -120,7 +120,6 @@ exports.forgotPassword = asyncErrorHandler(async (req, res, next) => {
 
 // Reset Password
 exports.resetPassword = asyncErrorHandler(async (req, res, next) => {
-
     const resetPasswordToken = crypto
         .createHash("sha256")
         .update(req.params.token)
@@ -146,7 +145,6 @@ exports.resetPassword = asyncErrorHandler(async (req, res, next) => {
 
 // Update Password
 exports.updatePassword = asyncErrorHandler(async (req, res, next) => {
-
     const user = await User.findById(req.user.id).select("+password");
 
     const isPasswordMatched = await user.comparePassword(req.body.oldPassword);
@@ -164,7 +162,6 @@ exports.updatePassword = asyncErrorHandler(async (req, res, next) => {
 
 // Update User Profile
 exports.updateProfile = asyncErrorHandler(async (req, res, next) => {
-
     const newUserData = {
         name: req.body.name,
         email: req.body.email,
@@ -203,7 +200,6 @@ exports.updateProfile = asyncErrorHandler(async (req, res, next) => {
 
 // Get All Users --ADMIN
 exports.getAllUsers = asyncErrorHandler(async (req, res, next) => {
-
     const users = await User.find();
 
     res.status(200).json({
@@ -214,7 +210,6 @@ exports.getAllUsers = asyncErrorHandler(async (req, res, next) => {
 
 // Get Single User Details --ADMIN
 exports.getSingleUser = asyncErrorHandler(async (req, res, next) => {
-
     const user = await User.findById(req.params.id);
 
     if (!user) {
@@ -229,7 +224,6 @@ exports.getSingleUser = asyncErrorHandler(async (req, res, next) => {
 
 // Update User Role --ADMIN
 exports.updateUserRole = asyncErrorHandler(async (req, res, next) => {
-
     const newUserData = {
         name: req.body.name,
         email: req.body.email,
@@ -249,7 +243,6 @@ exports.updateUserRole = asyncErrorHandler(async (req, res, next) => {
 
 // Delete User --ADMIN
 exports.deleteUser = asyncErrorHandler(async (req, res, next) => {
-
     const user = await User.findById(req.params.id);
 
     if (!user) {
