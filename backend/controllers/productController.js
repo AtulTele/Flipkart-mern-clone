@@ -1,3 +1,4 @@
+
 const Product = require('../models/productModel');
 const asyncErrorHandler = require('../middlewares/asyncErrorHandler');
 const SearchFeatures = require('../utils/searchFeatures');
@@ -9,7 +10,6 @@ exports.getAllProducts = asyncErrorHandler(async (req, res, next) => {
 
     const resultPerPage = 12;
     const productsCount = await Product.countDocuments();
-    // console.log(req.query);
 
     const searchFeature = new SearchFeatures(Product.find(), req.query)
         .search()
@@ -31,8 +31,9 @@ exports.getAllProducts = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-// Get All Products ---Product Sliders
+// Get All Products --- Product Sliders
 exports.getProducts = asyncErrorHandler(async (req, res, next) => {
+
     const products = await Product.find();
 
     res.status(200).json({
@@ -56,8 +57,9 @@ exports.getProductDetails = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-// Get All Products ---ADMIN
+// Get All Products --- ADMIN
 exports.getAdminProducts = asyncErrorHandler(async (req, res, next) => {
+
     const products = await Product.find();
 
     res.status(200).json({
@@ -66,10 +68,11 @@ exports.getAdminProducts = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-// Create Product ---ADMIN
+// Create Product --- ADMIN
 exports.createProduct = asyncErrorHandler(async (req, res, next) => {
 
     let images = [];
+
     if (typeof req.body.images === "string") {
         images.push(req.body.images);
     } else {
@@ -92,6 +95,7 @@ exports.createProduct = asyncErrorHandler(async (req, res, next) => {
     const result = await cloudinary.v2.uploader.upload(req.body.logo, {
         folder: "brands",
     });
+
     const brandLogo = {
         public_id: result.public_id,
         url: result.secure_url,
@@ -100,14 +104,17 @@ exports.createProduct = asyncErrorHandler(async (req, res, next) => {
     req.body.brand = {
         name: req.body.brandname,
         logo: brandLogo
-    }
+    };
+
     req.body.images = imagesLink;
     req.body.user = req.user.id;
 
     let specs = [];
+
     req.body.specifications.forEach((s) => {
-        specs.push(JSON.parse(s))
+        specs.push(JSON.parse(s));
     });
+
     req.body.specifications = specs;
 
     const product = await Product.create(req.body);
@@ -118,7 +125,7 @@ exports.createProduct = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-// Update Product ---ADMIN
+// Update Product --- ADMIN
 exports.updateProduct = asyncErrorHandler(async (req, res, next) => {
 
     let product = await Product.findById(req.params.id);
@@ -128,12 +135,15 @@ exports.updateProduct = asyncErrorHandler(async (req, res, next) => {
     }
 
     if (req.body.images !== undefined) {
+
         let images = [];
+
         if (typeof req.body.images === "string") {
             images.push(req.body.images);
         } else {
             images = req.body.images;
         }
+
         for (let i = 0; i < product.images.length; i++) {
             await cloudinary.v2.uploader.destroy(product.images[i].public_id);
         }
@@ -150,14 +160,18 @@ exports.updateProduct = asyncErrorHandler(async (req, res, next) => {
                 url: result.secure_url,
             });
         }
+
         req.body.images = imagesLink;
     }
 
-    if (req.body.logo.length > 0) {
+    if (req.body.logo && req.body.logo.length > 0) {
+
         await cloudinary.v2.uploader.destroy(product.brand.logo.public_id);
+
         const result = await cloudinary.v2.uploader.upload(req.body.logo, {
             folder: "brands",
         });
+
         const brandLogo = {
             public_id: result.public_id,
             url: result.secure_url,
@@ -166,20 +180,21 @@ exports.updateProduct = asyncErrorHandler(async (req, res, next) => {
         req.body.brand = {
             name: req.body.brandname,
             logo: brandLogo
-        }
+        };
     }
 
     let specs = [];
+
     req.body.specifications.forEach((s) => {
-        specs.push(JSON.parse(s))
+        specs.push(JSON.parse(s));
     });
+
     req.body.specifications = specs;
     req.body.user = req.user.id;
 
     product = await Product.findByIdAndUpdate(req.params.id, req.body, {
         new: true,
         runValidators: true,
-        useFindAndModify: false,
     });
 
     res.status(201).json({
@@ -188,7 +203,7 @@ exports.updateProduct = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-// Delete Product ---ADMIN
+// Delete Product --- ADMIN
 exports.deleteProduct = asyncErrorHandler(async (req, res, next) => {
 
     const product = await Product.findById(req.params.id);
@@ -201,9 +216,9 @@ exports.deleteProduct = asyncErrorHandler(async (req, res, next) => {
         await cloudinary.v2.uploader.destroy(product.images[i].public_id);
     }
 
-    await product.remove();
+    await Product.findByIdAndDelete(req.params.id);
 
-    res.status(201).json({
+    res.status(200).json({
         success: true
     });
 });
@@ -218,7 +233,7 @@ exports.createProductReview = asyncErrorHandler(async (req, res, next) => {
         name: req.user.name,
         rating: Number(rating),
         comment,
-    }
+    };
 
     const product = await Product.findById(productId);
 
@@ -226,14 +241,19 @@ exports.createProductReview = asyncErrorHandler(async (req, res, next) => {
         return next(new ErrorHandler("Product Not Found", 404));
     }
 
-    const isReviewed = product.reviews.find(review => review.user.toString() === req.user._id.toString());
+    const isReviewed = product.reviews.find(
+        review => review.user.toString() === req.user._id.toString()
+    );
 
     if (isReviewed) {
 
-        product.reviews.forEach((rev) => { 
-            if (rev.user.toString() === req.user._id.toString())
-                (rev.rating = rating, rev.comment = comment);
+        product.reviews.forEach((rev) => {
+            if (rev.user.toString() === req.user._id.toString()) {
+                rev.rating = Number(rating);
+                rev.comment = comment;
+            }
         });
+
     } else {
         product.reviews.push(review);
         product.numOfReviews = product.reviews.length;
@@ -245,7 +265,9 @@ exports.createProductReview = asyncErrorHandler(async (req, res, next) => {
         avg += rev.rating;
     });
 
-    product.ratings = avg / product.reviews.length;
+    product.ratings = product.reviews.length
+        ? avg / product.reviews.length
+        : 0;
 
     await product.save({ validateBeforeSave: false });
 
@@ -269,7 +291,7 @@ exports.getProductReviews = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-// Delete Reveiws
+// Delete Reviews
 exports.deleteReview = asyncErrorHandler(async (req, res, next) => {
 
     const product = await Product.findById(req.query.productId);
@@ -278,7 +300,9 @@ exports.deleteReview = asyncErrorHandler(async (req, res, next) => {
         return next(new ErrorHandler("Product Not Found", 404));
     }
 
-    const reviews = product.reviews.filter((rev) => rev._id.toString() !== req.query.id.toString());
+    const reviews = product.reviews.filter(
+        (rev) => rev._id.toString() !== req.query.id.toString()
+    );
 
     let avg = 0;
 
@@ -286,13 +310,9 @@ exports.deleteReview = asyncErrorHandler(async (req, res, next) => {
         avg += rev.rating;
     });
 
-    let ratings = 0;
-
-    if (reviews.length === 0) {
-        ratings = 0;
-    } else {
-        ratings = avg / reviews.length;
-    }
+    const ratings = reviews.length === 0
+        ? 0
+        : avg / reviews.length;
 
     const numOfReviews = reviews.length;
 
@@ -303,7 +323,6 @@ exports.deleteReview = asyncErrorHandler(async (req, res, next) => {
     }, {
         new: true,
         runValidators: true,
-        useFindAndModify: false,
     });
 
     res.status(200).json({

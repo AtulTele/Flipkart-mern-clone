@@ -1,3 +1,5 @@
+
+const mongoose = require('mongoose');
 const asyncErrorHandler = require('../middlewares/asyncErrorHandler');
 const Order = require('../models/orderModel');
 const Product = require('../models/productModel');
@@ -6,7 +8,6 @@ const sendEmail = require('../utils/sendEmail');
 
 // Create New Order
 exports.newOrder = asyncErrorHandler(async (req, res, next) => {
-
     const {
         shippingInfo,
         orderItems,
@@ -49,8 +50,8 @@ exports.newOrder = asyncErrorHandler(async (req, res, next) => {
 
 // Get Single Order Details
 exports.getSingleOrderDetails = asyncErrorHandler(async (req, res, next) => {
-
-    const order = await Order.findById(req.params.id).populate("user", "name email");
+    const order = await Order.findById(req.params.id)
+        .populate("user", "name email");
 
     if (!order) {
         return next(new ErrorHandler("Order Not Found", 404));
@@ -62,15 +63,9 @@ exports.getSingleOrderDetails = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-
 // Get Logged In User Orders
 exports.myOrders = asyncErrorHandler(async (req, res, next) => {
-
     const orders = await Order.find({ user: req.user._id });
-
-    if (!orders) {
-        return next(new ErrorHandler("Order Not Found", 404));
-    }
 
     res.status(200).json({
         success: true,
@@ -78,20 +73,14 @@ exports.myOrders = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-
-// Get All Orders ---ADMIN
+// Get All Orders --- ADMIN
 exports.getAllOrders = asyncErrorHandler(async (req, res, next) => {
-
     const orders = await Order.find();
 
-    if (!orders) {
-        return next(new ErrorHandler("Order Not Found", 404));
-    }
-
-    let totalAmount = 0;
-    orders.forEach((order) => {
-        totalAmount += order.totalPrice;
-    });
+    const totalAmount = orders.reduce(
+        (total, order) => total + order.totalPrice,
+        0
+    );
 
     res.status(200).json({
         success: true,
@@ -100,54 +89,93 @@ exports.getAllOrders = asyncErrorHandler(async (req, res, next) => {
     });
 });
 
-// Update Order Status ---ADMIN
+// Update Order Status --- ADMIN
 exports.updateOrder = asyncErrorHandler(async (req, res, next) => {
+    const { status } = req.body;
 
-    const order = await Order.findById(req.params.id);
-
-    if (!order) {
-        return next(new ErrorHandler("Order Not Found", 404));
+    if (!["Shipped", "Delivered"].includes(status)) {
+        return next(new ErrorHandler("Invalid Order Status", 400));
     }
 
-    if (order.orderStatus === "Delivered") {
-        return next(new ErrorHandler("Already Delivered", 400));
-    }
+    const session = await mongoose.startSession();
 
-    if (req.body.status === "Shipped") {
-        order.shippedAt = Date.now();
-        order.orderItems.forEach(async (i) => {
-            await updateStock(i.product, i.quantity)
+    try {
+        await session.withTransaction(async () => {
+            const order = await Order.findById(req.params.id).session(session);
+
+            if (!order) {
+                throw new ErrorHandler("Order Not Found", 404);
+            }
+
+            if (order.orderStatus === "Delivered") {
+                throw new ErrorHandler("Already Delivered", 400);
+            }
+
+            if (status === "Shipped") {
+                if (order.orderStatus !== "Processing") {
+                    throw new ErrorHandler("Order Already Shipped", 400);
+                }
+
+                // Deduct all product stock within the transaction.
+                for (const item of order.orderItems) {
+                    const updatedProduct = await Product.findOneAndUpdate(
+                        {
+                            _id: item.product,
+                            stock: { $gte: item.quantity }
+                        },
+                        {
+                            $inc: { stock: -item.quantity }
+                        },
+                        {
+                            new: true,
+                            session
+                        }
+                    );
+
+                    if (!updatedProduct) {
+                        throw new ErrorHandler(
+                            "Product not found or insufficient stock",
+                            409
+                        );
+                    }
+                }
+
+                order.orderStatus = "Shipped";
+                order.shippedAt = new Date();
+
+            } else if (status === "Delivered") {
+                if (order.orderStatus !== "Shipped") {
+                    throw new ErrorHandler(
+                        "Order must be shipped before delivery",
+                        400
+                    );
+                }
+
+                order.orderStatus = "Delivered";
+                order.deliveredAt = new Date();
+            }
+
+            await order.save({ session });
         });
+    } finally {
+        await session.endSession();
     }
-
-    order.orderStatus = req.body.status;
-    if (req.body.status === "Delivered") {
-        order.deliveredAt = Date.now();
-    }
-
-    await order.save({ validateBeforeSave: false });
 
     res.status(200).json({
-        success: true
+        success: true,
+        message: `Order ${status} successfully`
     });
 });
 
-async function updateStock(id, quantity) {
-    const product = await Product.findById(id);
-    product.stock -= quantity;
-    await product.save({ validateBeforeSave: false });
-}
-
-// Delete Order ---ADMIN
+// Delete Order --- ADMIN
 exports.deleteOrder = asyncErrorHandler(async (req, res, next) => {
-
     const order = await Order.findById(req.params.id);
 
     if (!order) {
         return next(new ErrorHandler("Order Not Found", 404));
     }
 
-    await order.remove();
+    await Order.findByIdAndDelete(req.params.id);
 
     res.status(200).json({
         success: true,

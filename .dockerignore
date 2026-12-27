@@ -7,3 +7,4 @@ backend/config/config.env
 .env.*
 npm-debug.log
 .env.docker
+backend/config/config.envy
