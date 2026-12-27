@@ -1,0 +1,73 @@
+pipeline {
+    agent any
+
+    environment {
+        PATH = "/opt/node-v22.24.0/bin:${env.PATH}"
+        IMAGE_NAME = "flipkart-app"
+    }
+
+    stages {
+        stage('Environment Check') {
+            steps {
+                sh '''
+                    node --version
+                    npm --version
+                    git --version
+                    docker --version
+                '''
+            }
+        }
+
+        stage('Backend Dependencies') {
+            steps {
+                sh 'npm ci --omit=dev'
+            }
+        }
+
+        stage('Frontend Dependencies') {
+            steps {
+                dir('frontend') {
+                    sh 'npm ci'
+                }
+            }
+        }
+
+        stage('Backend Syntax Validation') {
+            steps {
+                sh '''
+                    find backend -name "*.js" -print0 | xargs -0 -n1 node --check
+                '''
+            }
+        }
+
+        stage('Dependency Security Audit') {
+            steps {
+                sh 'npm audit --omit=dev'
+            }
+        }
+
+        stage('Frontend Build') {
+            steps {
+                sh 'GENERATE_SOURCEMAP=false npm run build --prefix frontend'
+            }
+        }
+
+        stage('Docker Build') {
+            steps {
+                sh '''
+                    docker build -t ${IMAGE_NAME}:ci-${BUILD_NUMBER} .
+                '''
+            }
+        }
+    }
+
+    post {
+        success {
+            echo 'Flipkart CI pipeline completed successfully!'
+        }
+
+        failure {
+            echo 'Flipkart CI pipeline failed. Check the stage logs.'
+        }
+    }
+}
